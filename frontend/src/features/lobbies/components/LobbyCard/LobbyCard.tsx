@@ -6,6 +6,7 @@ import { Lobby } from '../../types/lobby.types';
 import { useIsLobbyMember } from '../../hooks/useIsLobbyMember';
 import { useJoinLobby } from '../../../../shared/hooks/useJoinLobby';
 import LobbyLeaderboard from '../LobbyLeaderboard/LobbyLeaderboard';
+import { useCompetitions } from '../../../betting/hooks/useCompetitions';
 
 type LobbyCardProps = {
     lobbyData: Lobby;
@@ -25,6 +26,8 @@ const LobbyCard: React.FC<LobbyCardProps> = (
     const isLobbyMember = useIsLobbyMember(lobbyData.id);
     const { mutate: joinLobby } = useJoinLobby();
     const [open, setOpen] = useState<boolean>(false);
+    const { competitions } = useCompetitions();
+    const competitionName = competitions.find(c => c.code === lobbyData.competitionCode)?.name ?? lobbyData.competitionCode;
 
     const handleJoinLobby = (lobbyId: string) => {
         joinLobby(lobbyId, {
@@ -47,6 +50,11 @@ const LobbyCard: React.FC<LobbyCardProps> = (
                 <Typography>
                     {lobbyData.gameType}
                 </Typography>
+                {lobbyData.mode === 'betting' && (
+                    <Typography color='primary' fontSize={12}>
+                        Betting · {competitionName}
+                    </Typography>
+                )}
                 <Typography color='text.secondary'>
                     {lobbyMembersCount} members
                 </Typography>

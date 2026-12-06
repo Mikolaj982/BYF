@@ -74,6 +74,17 @@ const LeaderboardRow: React.FC<LeaderboardRowProps> = ({ playerData, maxScore })
                 >
                     {playerData.score}
                 </Typography>
+                {playerData.tiebreaker !== undefined && (
+                    <Typography
+                        width='30px'
+                        textAlign='right'
+                        fontSize={11}
+                        color='text.secondary'
+                        title='Goal difference penalty'
+                    >
+                        {playerData.tiebreaker}
+                    </Typography>
+                )}
             </Stack>
         </Stack>
     )

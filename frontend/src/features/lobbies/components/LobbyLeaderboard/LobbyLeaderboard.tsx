@@ -2,12 +2,13 @@ import React from 'react';
 import Leaderboard from '../../../../shared/components/Leaderboard/Leaderboard';
 import { Lobby } from '../../types/lobby.types';
 import { useLobbyLeaderboard } from '../../hooks/useLobbyLeaderboard';
+import BettingLeaderboard from '../../../betting/components/BettingLeaderboard/BettingLeaderboard';
 
 type LobbyLeaderboardProps = {
     lobbyData: Lobby,
 };
 
-const LobbyLeaderboard: React.FC<LobbyLeaderboardProps> = ({ lobbyData }) => {
+const CustomLobbyLeaderboard: React.FC<LobbyLeaderboardProps> = ({ lobbyData }) => {
     const { leaderboard, loadingLeaderboard, errorLeaderboard } = useLobbyLeaderboard(lobbyData.id);
 
     return (
@@ -19,5 +20,10 @@ const LobbyLeaderboard: React.FC<LobbyLeaderboardProps> = ({ lobbyData }) => {
         />
     )
 };
+
+const LobbyLeaderboard: React.FC<LobbyLeaderboardProps> = ({ lobbyData }) =>
+    lobbyData.mode === 'betting'
+        ? <BettingLeaderboard lobbyData={lobbyData} />
+        : <CustomLobbyLeaderboard lobbyData={lobbyData} />;
 
 export default LobbyLeaderboard;
