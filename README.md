@@ -9,8 +9,11 @@ The project allows users to save scores for a group of friends in different cate
 * Join your friend's group by invitation code
 * Create a lobby in a group
 * Join any lobby as a group member
-* In a lobby create match with your friend and save result
+* Choose lobby mode: **custom** (own matches and scores) or **football betting**
+* In a custom lobby create match with your friend and save result
+* In a betting lobby predict results of real football matches (e.g. UEFA Champions League)
 * View leaderboard with scores of all matches in a lobby
+* View group leaderboard with placement points from every lobby
 
 ## Watch the example of the application flow:
 <div>
@@ -30,10 +33,12 @@ The project allows users to save scores for a group of friends in different cate
 * **Yup**
 * **MUI**
 * **Jest**
-* **Supabase**
+* **Supabase** (Postgres, RLS, RPC, Edge Functions, pg_cron)
+* **football-data.org API** (fixtures and results)
 
 ## Table of contents
 * [Architecture](#architecture)
+* [Football betting](#football-betting)
 * [Database](#database)
 * [RPC functions](#rpc-functions)
 * [Frontend](#frontend)
@@ -112,6 +117,22 @@ I decided to use RHF to avoid unnecessary re-renders and keep consistent approac
 #### Feature-based folder structure
 Refactored from a view-based structure to feature-based. Each feature (auth, groups, lobbies) contains its own components, hooks, services and types. Better for scalability and keeping related code together.
 
+#### Database migrations in the repository
+Initially the database schema existed only in the Supabase dashboard.
+The schema was dumped to `supabase/migrations` so every change (tables, RLS policies, RPC functions) is versioned together with the frontend code.
+
+---
+
+#### Football data synced to the database instead of fetched by the browser
+The football API key must stay secret and the free tier is limited to 10 requests per minute.
+A Supabase Edge Function syncs fixtures into the `football_matches` table, shared by all lobbies, and the frontend reads only from the database.
+Raw provider data is kept in a `raw` column, so the provider or the range of statistics can be changed without touching the frontend.
+
+---
+
+#### Scoring in the database
+Bets are settled by a database trigger when a match result changes, so points are always consistent with the result (also after a provider correction) and cannot be manipulated from the client.
+
 ### Data flow
 * Example data flow (create group feature):
 1. User clicks create group button for open form
@@ -123,6 +144,39 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
 7. React Query cache invalidated
 8. UI updates automatically
 9. Toast notification shown to user
+
+
+## Football betting
+
+### Lobby modes
+* **custom** - players add their own matches and scores (previous behaviour, default)
+* **betting** - players predict results of real football matches from a selected competition
+
+The mode and the competition are chosen when the lobby is created and cannot be changed later.
+
+### Rules
+* A bet can be placed or changed until kickoff
+* Bets are settled on the result after 90 minutes (extra time and penalties are not counted)
+* **Points:** exact score = 3, correct winner / draw = 1, otherwise 0
+* **Goal penalty:** `-(|home goals difference| + |away goals difference|)`, always 0 or less - decides the order when players have equal points
+* Example: bet 2:1, result 3:1 -> 1 point, goal penalty -1
+* Bets of other players are visible (`bets_visibility = 'visible'`); the database already supports hiding them until kickoff (`'hidden_until_kickoff'`)
+
+### Group leaderboard
+Each lobby (custom and betting) is ranked separately. Players receive points for their place in every lobby: **1st = 3, 2nd = 2, 3rd = 1**. Ties share the place. The group leaderboard is the sum of these points.
+
+### Data synchronization
+1. `pg_cron` calls the `sync-football` Edge Function every 10 minutes (via `pg_net`)
+2. Creating a betting lobby for a competition without fixtures triggers an immediate sync
+3. The function fetches the season fixtures from football-data.org and upserts them into `football_matches`
+4. A trigger on `football_matches` settles bets when a match is finished
+
+Free tier competitions: Champions League, Premier League, Championship, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie, Primeira Liga, Brasileirão, World Cup, European Championship.
+
+### Setup
+* Edge Function secrets: `FOOTBALL_DATA_API_KEY`, `SYNC_SECRET`
+* Vault secrets: `project_url`, `sync_football_secret` (same value as `SYNC_SECRET`)
+* Deploy: `npx supabase functions deploy sync-football --no-verify-jwt`
 
 
 ## Database
@@ -144,6 +198,17 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
 * matches -> match_scores (one to many)
 * profiles -> match_participants (one to many)
 * profiles -> match_scores(one to many)
+* competitions -> lobbies (one to many)
+* competitions -> football_matches (one to many)
+* lobbies -> bets (one to many)
+* profiles -> bets (one to many)
+* football_matches -> bets (one to many)
+
+#### Betting tables
+* **competitions** - competitions available from the football API
+* **football_matches** - fixtures and results synced from the football API (read-only for users)
+* **bets** - one prediction per lobby, user and match with `points` and `goal_penalty`
+* **lobbies** - new columns `mode`, `competition_code`, `bets_visibility`
 
 
 ## RPC functions
@@ -208,8 +273,19 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
 * **Errors:** 
   * `Not authenticated`
 
+### get_betting_leaderboard
+* **Purpose:** Gets betting lobby members with points, ordered by points and goal penalty
+* **Parameters:** input_lobby_id: string
+* **Returns:** Array of:
+  * username: string
+  * user_id: string
+  * total_points: number
+  * total_goal_penalty: number
+  * exact_hits: number
+  * settled_bets: number
+
 ### get_group_leaderboard
-* **Purpose:** Gets group members with total score in a descending order
+* **Purpose:** Gets group members with placement points (1st = 3, 2nd = 2, 3rd = 1) summed from every lobby in a descending order
 * **Parameters:** input_group_id: string
 * **Returns:** Array of:
   * total_score: number
@@ -223,6 +299,24 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
   * total_score: number
   * user_id: string
   * username: string
+
+### upsert_bet
+* **Purpose:** Places or changes a bet in a betting lobby
+* **Parameters:**
+  * input_lobby_id: string
+  * input_football_match_id: string
+  * input_home_goals: number
+  * input_away_goals: number
+* **Returns:** Bet id as a string
+* **Errors:**
+  * `Not authenticated`
+  * `Invalid score`
+  * `Lobby not found`
+  * `This lobby is not a betting lobby`
+  * `You must belong to this lobby`
+  * `Match not found`
+  * `Match does not belong to this lobby competition`
+  * `Betting is closed for this match`
 
 ### join_group_by_code
 * **Purpose:** Joins user to group by invitation code
@@ -265,7 +359,7 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
 * **View group leaderboard**
 
 ### Lobbies
-* **Create lobby with name**
+* **Create lobby with name and mode (custom / football betting with competition)**
 * **Join lobby (only group member)**
 * **Leave lobby**
 * **View lobby leaderboard**
@@ -274,6 +368,12 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
 * **Create match with scores - min. 2 players**
 * **View matches history**
 * **Delete match (only creator)**
+
+### Football betting
+* **Bet on upcoming matches grouped by round (until kickoff)**
+* **View bets of other players**
+* **View results with points of every player**
+* **View betting leaderboard with goal penalty as a tie-breaker**
 
 
 ## Testing
@@ -289,13 +389,17 @@ Refactored from a view-based structure to feature-based. Each feature (auth, gro
 * **JoinGroup** - validation, submit
 
 #### Lobbies
-* **CreateLobbyForm** - validation, submit
+* **CreateLobbyForm** - validation, submit, betting mode with competition
 
 #### Matches
 * **CreateMatchForm** - validation, submit
 
+#### Football betting
+* **BetMatchCard** - save bet, prefill and update own bet, validation, lock after kickoff, non-member, other players bets
+* **bettingUtils** - betting window, grouping by round, upcoming and played matches
+
 #### Utils 
-* **podiumUtils** - empty array, single player, sorts descending by score, assigns same place for equal scores
+* **podiumUtils** - empty array, single player, sorts descending by score, assigns same place for equal scores, tiebreaker
 
 
 
