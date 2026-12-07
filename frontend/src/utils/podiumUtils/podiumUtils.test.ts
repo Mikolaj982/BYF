@@ -47,3 +47,37 @@ describe('assign podium places', () => {
         expect(mappedPlaces).toEqual(expectedPlaces);
     });
 })
+describe('assign podium places with tiebreaker', () => {
+    it('should order equal scores by tiebreaker descending', () => {
+        const players = [
+            { username: 'a', score: 5, tiebreaker: -6 },
+            { username: 'b', score: 5, tiebreaker: -2 },
+            { username: 'c', score: 7, tiebreaker: -9 },
+        ];
+
+        const result = assignPlaces(players);
+
+        expect(result.map(p => p.username)).toEqual(['c', 'b', 'a']);
+        expect(result.map(p => p.place)).toEqual([1, 2, 3]);
+    });
+
+    it('should assign the same place only when score and tiebreaker are equal', () => {
+        const players = [
+            { score: 3, tiebreaker: -1 },
+            { score: 3, tiebreaker: -1 },
+            { score: 3, tiebreaker: -4 },
+        ];
+
+        const result = assignPlaces(players);
+
+        expect(result.map(p => p.place)).toEqual([1, 1, 2]);
+    });
+
+    it('should not mutate the input array', () => {
+        const players = [{ score: 1 }, { score: 2 }];
+
+        assignPlaces(players);
+
+        expect(players.map(p => p.score)).toEqual([1, 2]);
+    });
+});

@@ -10,5 +10,5 @@ export const podiumConfig: PodiumConfig = {
     3: { color: '#A04020' },
 };
 
-export type WithScore = { score: number };
+export type WithScore = { score: number; tiebreaker?: number };
 

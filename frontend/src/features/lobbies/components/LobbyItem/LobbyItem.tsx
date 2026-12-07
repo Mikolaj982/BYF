@@ -14,6 +14,7 @@ import LobbyLeaderboard from '../LobbyLeaderboard/LobbyLeaderboard';
 import LobbyMembers from '../LobbyMembers/LobbyMembers';
 import SectionLabel from '../../../../shared/components/SectionLabel/SectionLabel';
 import SectionContainer from '../../../../shared/components/SectionContainer/SectionContainer';
+import BettingLobby from '../../../betting/components/BettingLobby/BettingLobby';
 
 type LobbyItemProps = {
     lobbyData: Lobby;
@@ -57,14 +58,20 @@ const LobbyItem: React.FC<LobbyItemProps> = ({ lobbyData }) => {
                 <SectionLabel label='lobby members' />
                 <LobbyMembers createdBy={lobbyData.createdBy} />
             </SectionContainer>
-            <SectionContainer>
-                <SectionLabel label='matches history' />
-                <Matches />
-            </SectionContainer>
-            <SectionContainer>
-                <SectionLabel label='leaderboard' />
-                <LobbyLeaderboard lobbyData={lobbyData} />
-            </SectionContainer>
+            {lobbyData.mode === 'betting' ? (
+                <BettingLobby lobbyData={lobbyData} />
+            ) : (
+                <>
+                    <SectionContainer>
+                        <SectionLabel label='matches history' />
+                        <Matches />
+                    </SectionContainer>
+                    <SectionContainer>
+                        <SectionLabel label='leaderboard' />
+                        <LobbyLeaderboard lobbyData={lobbyData} />
+                    </SectionContainer>
+                </>
+            )}
         </Stack>
     )
 };

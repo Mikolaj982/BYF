@@ -14,7 +14,8 @@ export const MESSAGES = {
         LEFT_LOBBY: 'You left the lobby.',
         DELETED_LOBBY: 'Lobby deleted.',
         DELETED_MATCH: 'Match deleted.',
-        DELETED_MEMBER: 'Member deleted.'
+        DELETED_MEMBER: 'Member deleted.',
+        SAVED_BET: 'Bet saved!'
     },
     ERROR: {
         REQUIRED: 'This field is required.',
@@ -35,6 +36,8 @@ export const MESSAGES = {
         LOBBY_NAME_TOO_SHORT: 'Lobby name must have at least 3 characters',
         LOBBY_NAME_TOO_LONG: 'Lobby name must have maximum 25 characters',
         MATCH_NAME_TOO_SHORT: 'Match name must have at least 3 characters',
-        MATCH_NAME_TOO_LONG: 'Match name mast have maximum 14 characters'
+        MATCH_NAME_TOO_LONG: 'Match name mast have maximum 14 characters',
+        COMPETITION_REQUIRED: 'Choose a competition.',
+        INVALID_GOALS: 'Enter 0-99.'
     }
 }

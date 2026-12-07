@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { GroupRole } from "../../../groups/types/group.types";
 import { createLobby } from "../../services/createLobby";
 import { MESSAGES } from "../../../../utils/messages";
+import { getCompetitions } from "../../../betting/services/getCompetitions";
 
 jest.mock('../../../auth/hooks/useAuth', () => ({
     useAuth: () => ({
@@ -15,6 +16,15 @@ jest.mock('../../../auth/hooks/useAuth', () => ({
 jest.mock('../../services/createLobby', () => ({
     createLobby: jest.fn().mockResolvedValue('test-group-id')
 }));
+
+jest.mock('../../../betting/services/getCompetitions', () => ({
+    getCompetitions: jest.fn()
+}));
+
+const competitionsMock = [
+    { code: 'CL', name: 'UEFA Champions League', area: 'Europe', emblemUrl: null },
+    { code: 'PL', name: 'Premier League', area: 'England', emblemUrl: null },
+];
 
 jest.mock('react-toastify', () => ({
     toast: {
@@ -28,6 +38,7 @@ describe('Create lobby form component', () => {
     beforeEach(() => {
         queryClient = new QueryClient();
         jest.clearAllMocks();
+        (getCompetitions as jest.Mock).mockResolvedValue(competitionsMock);
     })
 
     const groupData = {
@@ -74,7 +85,9 @@ describe('Create lobby form component', () => {
             expect(createLobby).toHaveBeenCalledWith({
                 groupId: 'test-group-id',
                 owner: 'test-user-id',
-                gameType: 'test-name'
+                gameType: 'test-name',
+                mode: 'custom',
+                competitionCode: null,
             })
         );
 
@@ -124,6 +137,43 @@ describe('Create lobby form component', () => {
 
         expect(screen.getByRole('dialog', { name: /create lobby/i }))
             .toBeInTheDocument();
+    });
+
+    it('should require competition in betting mode', async () => {
+        renderCreateLobbyForm();
+
+        fireEvent.click(screen.getByRole('button', { name: /create lobby/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /football betting/i }));
+        fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Typer LM' } });
+        fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+        expect(await screen.findByText(MESSAGES.ERROR.COMPETITION_REQUIRED)).toBeInTheDocument();
+        expect(createLobby).not.toHaveBeenCalled();
+    });
+
+    it('should create betting lobby with selected competition', async () => {
+        renderCreateLobbyForm();
+
+        fireEvent.click(screen.getByRole('button', { name: /create lobby/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /football betting/i }));
+        fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Typer LM' } });
+
+        const competitionSelect = screen.getByRole('combobox', { name: /competition/i });
+        await waitFor(() => expect(competitionSelect).not.toHaveAttribute('aria-disabled', 'true'));
+        fireEvent.mouseDown(competitionSelect);
+        fireEvent.click(await screen.findByRole('option', { name: 'UEFA Champions League' }));
+
+        fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+        await waitFor(() =>
+            expect(createLobby).toHaveBeenCalledWith({
+                groupId: 'test-group-id',
+                owner: 'test-user-id',
+                gameType: 'Typer LM',
+                mode: 'betting',
+                competitionCode: 'CL',
+            })
+        );
     });
 
 });

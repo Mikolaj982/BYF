@@ -1,8 +1,16 @@
+export type LobbyMode = 'custom' | 'betting';
+
+export type BetsVisibility = 'visible' | 'hidden_until_kickoff';
+
 export type Lobby = {
     id: string;
     groupId: string;
     gameType: string;
     createdBy: string;
+    createdAt: string | null;
+    mode: LobbyMode;
+    competitionCode: string | null;
+    betsVisibility: BetsVisibility;
 };
 
 export type LobbyMember = {
