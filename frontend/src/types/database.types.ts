@@ -498,10 +498,6 @@ export type Database = {
         }
         Returns: string
       }
-      create_match_with_scores: {
-        Args: { input_lobby_id: string; input_participants: Json }
-        Returns: string
-      }
       delete_group: { Args: { input_group_id: string }; Returns: undefined }
       delete_group_member: {
         Args: { target_group_id: string; target_user_id: string }
@@ -546,7 +542,6 @@ export type Database = {
       join_group_by_code: { Args: { code: string }; Returns: string }
       leave_group: { Args: { input_group_id: string }; Returns: undefined }
       leave_lobby: { Args: { input_lobby_id: string }; Returns: undefined }
-      policz_uczestnikow: { Args: Record<PropertyKey, never>; Returns: number }
       request_football_sync: {
         Args: { competition_codes?: string[] }
         Returns: number
